@@ -1,14 +1,11 @@
 {
   "name": "section3-report",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Byrdson Services quarterly Section 3 and M/WBE report form. Writes to Quickbase.",
+  "description": "Byrdson Services quarterly Section 3 and M/WBE report form. Files go to Google Drive, the record goes to Quickbase.",
   "scripts": {
-    "build": "esbuild src/client.js --bundle --minify --format=iife --target=es2019 --outfile=public/app.js",
     "setup:quickbase": "node scripts/setup-quickbase.mjs"
   },
-  "engines": { "node": ">=20" },
-  "dependencies": { "@vercel/blob": "2.9.0" },
-  "devDependencies": { "esbuild": "^0.28.2" }
+  "engines": { "node": ">=20" }
 }

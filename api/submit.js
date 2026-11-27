@@ -1,37 +1,18 @@
-// Saves one Section 3 report to Quickbase.
-// 1. Create the record with the typed answers.
-// 2. Move each uploaded PDF from private Blob storage into its Quickbase file field
-//    (one request per file), then delete it from Blob storage.
+// Saves one Section 3 report to Quickbase. The PDFs are already in Google Drive
+// (see api/session.js); the record stores links to the folder and to each file.
 // The Quickbase token stays on the server. The public never touches Quickbase.
-import { get, del } from '@vercel/blob';
 import { fieldMap, upsert } from '../lib/qb.js';
 import { PERIODS } from '../lib/schema.js';
 
-// Quickbase accepts files as base64 inside the request. Above this size the file
-// stays in private storage and the record says so, so staff can ask for it another way.
-const MAX_QB_FILE_BYTES = 24 * 1024 * 1024;
-
 const FILE_SLOTS = [
-  { key: 'fileBusiness', slot: 'business', required: true, name: 'Autocertificacion_Negocio' },
-  { key: 'fileWorkers', slot: 'workers', required: true, name: 'Autocertificaciones_Trabajadores' },
-  { key: 'fileHours', slot: 'hours', required: false, name: 'Reporte_Horas' },
+  { key: 'linkBusiness', slot: 'business', required: true },
+  { key: 'linkWorkers', slot: 'workers', required: true },
+  { key: 'linkHours', slot: 'hours', required: false },
 ];
 
 const clean = (v, max = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const wholeNumber = (v) => (/^\d{1,6}$/.test(String(v).trim()) ? Number(v) : null);
-
-async function readBlob(url) {
-  const result = await get(url, { access: 'private', useCache: false });
-  if (!result || result.statusCode !== 200) throw new Error('Uploaded file not found in storage');
-  const chunks = [];
-  const reader = result.stream.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(Buffer.from(value));
-  }
-  return Buffer.concat(chunks);
-}
+const driveId = (v) => (/^[A-Za-z0-9_-]{20,80}$/.test(String(v || '')) ? String(v) : null);
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -51,6 +32,7 @@ export default async function handler(req, res) {
   const casesWorked = wholeNumber(b.casesWorked);
   const certName = clean(b.certName);
   const files = b.files && typeof b.files === 'object' ? b.files : {};
+  const folderId = driveId(b.folderId);
 
   if (!contractor) errors.push('contractor');
   if (!PERIODS.includes(period)) errors.push('period');
@@ -62,10 +44,11 @@ export default async function handler(req, res) {
   if (casesWorked === null) errors.push('casesWorked');
   if (!certName) errors.push('certName');
   if (b.certAccepted !== true) errors.push('certAccepted');
+  if (!folderId) errors.push('folder');
   for (const f of FILE_SLOTS) {
-    const url = files[f.slot];
-    if (f.required && !url) errors.push(f.key);
-    if (url && !/^https:\/\/[a-z0-9.-]+\.blob\.vercel-storage\.com\/section3\//.test(String(url))) errors.push(f.key);
+    const id = files[f.slot];
+    if (f.required && !id) errors.push(f.key);
+    if (id && !driveId(id)) errors.push(f.key);
   }
   if (errors.length) return res.status(400).json({ error: 'validation', fields: errors });
 
@@ -84,36 +67,21 @@ export default async function handler(req, res) {
       [F.certAccepted]: true,
       [F.language]: b.lang === 'en' ? 'English' : 'Español',
       [F.status]: 'Pending Review',
+      [F.driveFolder]: 'https://drive.google.com/drive/folders/' + folderId,
     };
+    for (const f of FILE_SLOTS) {
+      if (files[f.slot]) values[F[f.key]] = 'https://drive.google.com/file/d/' + files[f.slot] + '/view';
+    }
     const vendorRid = wholeNumber(b.vendor);
     if (vendorRid) values[F.vendorRid] = vendorRid;
     if (clean(b.code, 40)) values[F.linkCode] = clean(b.code, 40);
 
     const rid = await upsert(values);
-
-    const notes = [];
-    const stamp = `${year}_P${PERIODS.indexOf(period) + 1}`;
-    for (const f of FILE_SLOTS) {
-      const url = files[f.slot];
-      if (!url) continue;
-      try {
-        const buf = await readBlob(url);
-        if (buf.length > MAX_QB_FILE_BYTES) {
-          notes.push(`${f.name}: ${(buf.length / 1048576).toFixed(1)} MB, too large to attach. Held in Vercel Blob storage: ${url}`);
-          continue;
-        }
-        await upsert({ [F[f.key]]: { fileName: `${f.name}_${stamp}.pdf`, data: buf.toString('base64') } }, rid);
-        await del(url);
-      } catch (e) {
-        notes.push(`${f.name}: could not attach (${String(e.message || e).slice(0, 200)}). Held in Vercel Blob storage: ${url}`);
-      }
-    }
-    if (notes.length) await upsert({ [F.fileNotes]: notes.join('\n') }, rid);
-
-    return res.status(200).json({ ok: true, reference: rid, filesHeld: notes.length });
+    return res.status(200).json({ ok: true, reference: rid });
   } catch (e) {
     console.error('submit failed', e);
+    // The files are already safe in Drive even when Quickbase is not reachable.
     const status = e.code === 'CONFIG' ? 503 : 502;
-    return res.status(status).json({ error: e.code === 'CONFIG' ? 'not_configured' : 'save_failed' });
+    return res.status(status).json({ error: e.code === 'CONFIG' ? 'not_configured' : 'save_failed', filesSaved: true });
   }
 }

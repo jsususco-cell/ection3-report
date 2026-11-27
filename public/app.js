@@ -1,5 +1,3 @@
-import { upload } from '@vercel/blob/client';
-
 const T = {
   es: {
     title: 'Reporte de Cumplimiento Federal Sección 3 y M/WBE',
@@ -27,13 +25,14 @@ const T = {
     certCheck: 'Certifico lo anterior.',
     certName: 'Nombre del Representante Autorizado (firma)',
     submit: 'Enviar reporte',
-    pdfOnly: 'Solo PDF, hasta 100 MB.',
+    pdfOnly: 'Solo PDF.',
     required: 'Requerido',
     fix: 'Revise los campos marcados en rojo.',
     notPdf: 'El archivo debe ser un PDF.',
-    tooBig: 'El archivo pasa de 100 MB.',
+    tooBig: 'El archivo pasa de 500 MB.',
     uploading: 'Subiendo documentos',
     saving: 'Guardando el reporte',
+    filesOnly: 'Sus documentos se recibieron, pero el reporte no se pudo registrar. No vuelva a subirlos. Comuníquese con Byrdson Services.',
     doneTitle: 'Reporte recibido',
     doneText: 'Gracias. Su reporte fue recibido. Número de referencia:',
     failed: 'No se pudo enviar el reporte. Intente de nuevo. Si el problema continúa, comuníquese con Byrdson Services.',
@@ -67,13 +66,14 @@ const T = {
     certCheck: 'I certify the above.',
     certName: 'Authorized Representative Name (signature)',
     submit: 'Submit report',
-    pdfOnly: 'PDF only, up to 100 MB.',
+    pdfOnly: 'PDF only.',
     required: 'Required',
     fix: 'Check the fields marked in red.',
     notPdf: 'The file must be a PDF.',
-    tooBig: 'The file is over 100 MB.',
+    tooBig: 'The file is over 500 MB.',
     uploading: 'Uploading documents',
     saving: 'Saving the report',
+    filesOnly: 'Your documents were received, but the report could not be recorded. Do not upload them again. Contact Byrdson Services.',
     doneTitle: 'Report received',
     doneText: 'Thank you. Your report was received. Reference number:',
     failed: 'The report could not be sent. Please try again. If the problem continues, contact Byrdson Services.',
@@ -85,7 +85,7 @@ const T = {
 
 // Values stored in Quickbase (must match lib/schema.js PERIODS).
 const PERIOD_VALUES = ['Periodo 1: Enero - Marzo', 'Periodo 2: Abril - Junio', 'Periodo 3: Julio - Septiembre', 'Periodo 4: Octubre - Diciembre'];
-const MAX_BYTES = 100 * 1024 * 1024;
+const MAX_BYTES = 500 * 1024 * 1024;
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 let lang = qs.get('lang') === 'en' ? 'en' : 'es';
@@ -153,6 +153,24 @@ function status(text, kind) {
   el.className = 'status ' + (kind || '');
 }
 
+// Sends one PDF straight to Google Drive through an upload link. Returns the Drive file ID.
+function putToDrive(url, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    if (!/^https:\/\/www\.googleapis\.com\/upload\/drive\//.test(String(url))) return reject(new Error('bad upload link'));
+    const x = new XMLHttpRequest();
+    x.open('PUT', url);
+    x.setRequestHeader('Content-Type', 'application/pdf');
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
+    x.onload = () => {
+      let id = '';
+      try { id = JSON.parse(x.responseText).id || ''; } catch { /* not JSON */ }
+      if (x.status >= 200 && x.status < 300 && id) resolve(id); else reject(new Error('drive ' + x.status));
+    };
+    x.onerror = () => reject(new Error('network'));
+    x.send(file);
+  });
+}
+
 async function submit(ev) {
   ev.preventDefault();
   const t = T[lang];
@@ -164,22 +182,27 @@ async function submit(ev) {
   const btn = $('submitBtn');
   btn.disabled = true;
   try {
-    const batch = crypto.randomUUID();
     const slots = [['business', 'fileBusiness'], ['workers', 'fileWorkers'], ['hours', 'fileHours']];
     const todo = slots.filter(([, id]) => $(id).files[0]);
+    status(t.uploading + '...');
+    const sr = await fetch('/api/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        quarter: Number($('period').value) + 1,
+        year: Number($('year').value),
+        contractor: $('contractor').value,
+        files: todo.map(([slot]) => slot),
+      }),
+    });
+    const session = await sr.json().catch(() => ({}));
+    if (!sr.ok || !session.ok) throw new Error('session ' + sr.status);
     const files = {};
     let n = 0;
     for (const [slot, id] of todo) {
       n += 1;
-      const file = $(id).files[0];
-      const blob = await upload(`section3/${batch}/${slot}.pdf`, file, {
-        access: 'private',
-        handleUploadUrl: '/api/upload',
-        contentType: 'application/pdf',
-        multipart: file.size > 8 * 1024 * 1024,
-        onUploadProgress: (p) => status(`${t.uploading} (${n}/${todo.length}) ${Math.round(p.percentage)}%`),
-      });
-      files[slot] = blob.url;
+      const label = `${t.uploading} (${n}/${todo.length})`;
+      files[slot] = await putToDrive(session.sessions[slot], $(id).files[0], (pct) => status(`${label} ${pct}%`));
     }
     status(t.saving + '...');
     const r = await fetch('/api/submit', {
@@ -200,13 +223,14 @@ async function submit(ev) {
         lang,
         vendor: qs.get('v') || '',
         code: qs.get('c') || '',
+        folderId: session.folderId,
         files,
       }),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) {
-      status(j.error === 'not_configured' ? t.notConfigured : t.failed, 'err');
-      btn.disabled = false;
+      status(j.filesSaved ? t.filesOnly : t.failed, 'err');
+      btn.disabled = !!j.filesSaved;
       return;
     }
     $('form').hidden = true;

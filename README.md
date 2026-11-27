@@ -1,23 +1,34 @@
 # Section 3 and M/WBE quarterly report form
 
-Public form for Byrdson Services contractors. Replaces the Jotform. Each submission becomes one record in the Quickbase table "Section 3 Reports", with the PDFs attached.
+Public form for Byrdson Services contractors. Replaces the Jotform.
 
 ## How it works
 
 1. The contractor fills in the form (Spanish or English).
-2. The browser uploads the PDFs straight to private Vercel Blob storage.
-3. `api/submit.js` creates the Quickbase record, moves each PDF into its file field, then deletes it from Blob storage.
+2. `api/session.js` asks n8n to open Google Drive upload sessions. n8n finds or creates the folders:
+   `PRDOH Quarterly Report / Quarter_X_YYYY / Contractor Name`
+3. The browser sends each PDF straight to Google Drive. No file passes through Vercel.
+4. `api/submit.js` creates the Quickbase record in "Section 3 Reports" with links to the Drive folder and files.
 
 The Quickbase token lives only in Vercel environment variables. The public never touches Quickbase.
 
+## Parts outside this repo
+
+| Part | Where |
+|---|---|
+| n8n workflow | "Section 3 Report - Drive Upload Session" (`maQbysdiDeSdcTcm`), webhook `/webhook/section3-drive-session`, Drive credential "Byrdson KTO Drive" |
+| Drive root folder | PRDOH Quarterly Report (`1aOrv78y-y4AILLd7dgcCRehXNppsm5Zm`), set inside the n8n workflow |
+
 ## Vercel settings
 
-| Setting | Value |
+No build step and no storage add-on.
+
+| Variable | Value |
 |---|---|
-| Storage | A **private** Blob store connected to this project (adds `BLOB_READ_WRITE_TOKEN`) |
 | `QB_REALM` | `byrdsonservices.quickbase.com` |
 | `QB_USER_TOKEN` | Quickbase user token with add, modify and view on the table |
 | `QB_TABLE_ID` | ID of the "Section 3 Reports" table |
+| `N8N_SESSION_URL` | Optional. Only if the n8n webhook address changes |
 
 Redeploy after changing environment variables.
 
@@ -33,9 +44,10 @@ QB_REALM=byrdsonservices.quickbase.com QB_USER_TOKEN=... QB_APP_ID=buskqh26r npm
 
 ## Personal links
 
-`/?n=Contractor%20Name&v=<vendor record id>&c=<link code>` prefills the contractor name and stores the vendor record ID and code on the report, so it can be matched to the vendor in Quickbase. Add `&lang=en` to open in English.
+`/?n=Contractor%20Name&v=<vendor record id>&c=<link code>` prefills the contractor name and stores the vendor record ID and code on the report. Add `&lang=en` to open in English.
 
-## Limits
+## Notes
 
-- PDF only, up to 100 MB per file.
-- Files over 24 MB are too large to attach to Quickbase through its API. They stay in private Blob storage and the record's "File Notes" field says so.
+- PDF only. File names in Drive: `Autocertificacion_Negocio_<date>.pdf`, `Autocertificaciones_Trabajadores_<date>.pdf`, `Reporte_Horas_<date>.pdf`.
+- The Drive folder name comes from the contractor name as typed. Two spellings of one contractor make two folders, so send personal links where possible.
+- If Quickbase is down or not configured, the files still land in Drive and the contractor is told not to upload again.
