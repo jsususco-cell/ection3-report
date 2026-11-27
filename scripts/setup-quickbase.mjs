@@ -5,7 +5,8 @@
 //
 import { TABLE_NAME, FIELDS } from '../lib/schema.js';
 
-const { QB_REALM, QB_USER_TOKEN, QB_APP_ID } = process.env;
+const { QB_USER_TOKEN, QB_APP_ID } = process.env;
+const QB_REALM = process.env.QB_REALM || 'byrdsonservices.quickbase.com';
 if (!QB_REALM || !QB_USER_TOKEN || !QB_APP_ID) {
   console.error('Set QB_REALM, QB_USER_TOKEN and QB_APP_ID first.');
   process.exit(1);

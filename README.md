@@ -25,9 +25,9 @@ No build step and no storage add-on.
 
 | Variable | Value |
 |---|---|
-| `QB_REALM` | `byrdsonservices.quickbase.com` |
+| `QB_REALM` | Optional. Defaults to `byrdsonservices.quickbase.com` |
 | `QB_USER_TOKEN` | Quickbase user token with add, modify and view on the table |
-| `QB_TABLE_ID` | ID of the "Section 3 Reports" table |
+| `QB_TABLE_ID` | Optional. Defaults to `bwiriq29p` (Section 3 Reports) |
 | `N8N_SESSION_URL` | Optional. Only if the n8n webhook address changes |
 
 Redeploy after changing environment variables.
@@ -45,6 +45,19 @@ QB_REALM=byrdsonservices.quickbase.com QB_USER_TOKEN=... QB_APP_ID=buskqh26r npm
 ## Personal links
 
 `/?n=Contractor%20Name&v=<vendor record id>&c=<link code>` prefills the contractor name and stores the vendor record ID and code on the report. Add `&lang=en` to open in English.
+
+## Staff app (/admin)
+
+`/admin` is the staff view of every submission, grouped by year and quarter. It is opened from Quickbase only.
+
+- **Sign-in:** the Quickbase page `Section3_Quarterly_Reports.html` (app `buskqh26r`) asks Quickbase for a 5-minute temporary token for the Section 3 Reports table and opens `/admin/#pass=...`. `api/admin.js?a=login` checks that token with Quickbase and sets a 10-hour session cookie. No pass, no entry.
+- **One function:** `api/admin.js` handles every staff action (`?a=periods`, `period`, `sign`, `upload_links`, `doc_save`, `cases`, ...).
+- **Quarter view:** subcontractor submissions grouped by name, and a five-item document checklist.
+- **Merge:** the browser downloads the latest submission of each subcontractor, merges it with pdf-lib (`public/vendor/`), and saves the PDF to `Quarter_X_YYYY/_Reporte Trimestral`.
+- **Case Progress:** the case list comes from Canopy - Construction (`buskqh3ge`): goal not blank, status not Inactive or On Hold, Project Complete only when the goal was updated inside the quarter. Staff add or delete cases and upload one photo per case (saved to `Quarter_X_YYYY/_Case Progress Photos`), then generate the PDF.
+- **Downloads:** files are read back through n8n workflow `qi4sUUTvEA09J3Zw` (`/webhook/section3-drive-file`). n8n asks `api/admin.js?a=verify` to confirm a signed 20-minute pass before sending a file.
+- **Quickbase tables:** Section 3 Quarter Documents `bwirm9zew`, Section 3 Case Progress `bwirnaerh` (IDs in `lib/schema.js`).
+- The Quickbase token in Vercel needs read access to Canopy - Construction and add/modify access to the three Section 3 tables.
 
 ## Notes
 

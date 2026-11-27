@@ -1,6 +1,7 @@
 {
   "outputDirectory": "public",
   "functions": {
-    "api/session.js": { "maxDuration": 60 }
+    "api/session.js": { "maxDuration": 60 },
+    "api/admin.js": { "maxDuration": 60 }
   }
 }
