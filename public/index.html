@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Reporte de Cumplimiento Federal Sección 3 y M/WBE | Byrdson Services</title>
+<style>
+  :root { --ink:#1c2733; --muted:#5b6876; --line:#d5dbe2; --brand:#0f4c81; --bad:#b3261e; --ok:#1b6e3c; --bg:#f3f5f8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  .wrap { max-width:760px; margin:0 auto; padding:20px 16px 60px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+  .org { font-weight:700; color:var(--brand); letter-spacing:.02em; }
+  .lang button { border:1px solid var(--line); background:#fff; padding:6px 12px; cursor:pointer; font:inherit; color:var(--muted); }
+  .lang button:first-child { border-radius:6px 0 0 6px; } .lang button:last-child { border-radius:0 6px 6px 0; border-left:0; }
+  .lang button.on { background:var(--brand); color:#fff; border-color:var(--brand); }
+  h1 { font-size:1.45rem; line-height:1.25; margin:8px 0; }
+  .intro { color:var(--muted); margin:0 0 18px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:16px; }
+  h2 { font-size:1.08rem; margin:0 0 12px; color:var(--brand); }
+  h3 { font-size:.95rem; margin:16px 0 8px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .field { margin-bottom:14px; }
+  .row { display:grid; grid-template-columns:1fr 130px; gap:12px; }
+  label { display:block; font-weight:600; margin-bottom:4px; }
+  .req::after { content:" *"; color:var(--bad); }
+  input[type=text], input[type=tel], input[type=email], input[type=number], select {
+    width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:6px; font:inherit; background:#fff; color:var(--ink); }
+  input[type=file] { width:100%; padding:14px; border:2px dashed var(--line); border-radius:8px; background:#fafbfc; font:inherit; }
+  .help { color:var(--muted); font-size:.92rem; margin:0 0 8px; }
+  .hint { color:var(--muted); font-size:.88rem; margin-top:4px; }
+  .msg { color:var(--bad); font-size:.88rem; min-height:1em; }
+  .bad input, .bad select { border-color:var(--bad); }
+  .bad label { color:var(--bad); }
+  .cert { background:#f7f9fb; border-left:4px solid var(--brand); padding:12px 14px; margin:0 0 14px; }
+  .check { display:flex; gap:10px; align-items:flex-start; font-weight:600; }
+  .check input { width:20px; height:20px; margin-top:2px; }
+  button.go { width:100%; padding:14px; font:inherit; font-weight:700; color:#fff; background:var(--brand); border:0; border-radius:8px; cursor:pointer; }
+  button.go:disabled { opacity:.55; cursor:wait; }
+  .status { min-height:1.5em; margin:12px 0 0; text-align:center; color:var(--muted); }
+  .status.err { color:var(--bad); font-weight:600; }
+  .done { text-align:center; padding:40px 18px; }
+  .done h2 { color:var(--ok); font-size:1.4rem; }
+  .ref { font-size:1.6rem; font-weight:700; }
+  .hp { position:absolute; left:-9999px; }
+  @media (max-width:520px) { .row { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="org">BYRDSON SERVICES, LLC</div>
+    <div class="lang"><button type="button" id="langEs">Español</button><button type="button" id="langEn">English</button></div>
+  </header>
+  <h1 data-t="title"></h1>
+  <p class="intro" data-t="intro"></p>
+
+  <form id="form" novalidate>
+    <section>
+      <h2 data-t="s1"></h2>
+      <div class="field"><label class="req" for="contractor" data-t="contractor"></label><input type="text" id="contractor" maxlength="200" autocomplete="organization"></div>
+      <div class="row">
+        <div class="field"><label class="req" for="period" data-t="period"></label><select id="period"></select></div>
+        <div class="field"><label class="req" for="year" data-t="year"></label><input type="number" id="year" min="2024" max="2100" inputmode="numeric"></div>
+      </div>
+      <h3 data-t="contact"></h3>
+      <div class="field"><label class="req" for="repName" data-t="repName"></label><input type="text" id="repName" maxlength="200" autocomplete="name"></div>
+      <div class="field"><label class="req" for="phone" data-t="phone"></label><input type="tel" id="phone" maxlength="40" autocomplete="tel"></div>
+      <div class="field"><label class="req" for="email" data-t="email"></label><input type="email" id="email" maxlength="120" autocomplete="email"></div>
+    </section>
+
+    <section>
+      <h2 data-t="s2"></h2>
+      <p class="help" data-t="s2help"></p>
+      <div class="field"><input type="file" id="fileBusiness" accept="application/pdf,.pdf"><div class="hint" data-t="pdfOnly"></div><div class="msg"></div></div>
+    </section>
+
+    <section>
+      <h2 data-t="s3"></h2>
+      <p class="help" data-t="s3help"></p>
+      <div class="field"><input type="file" id="fileWorkers" accept="application/pdf,.pdf"><div class="hint" data-t="pdfOnly"></div><div class="msg"></div></div>
+    </section>
+
+    <section>
+      <h2 data-t="s4"></h2>
+      <div class="field"><label class="req" for="totalWorkers" data-t="totalWorkers"></label><input type="number" id="totalWorkers" min="0" step="1" inputmode="numeric"><div class="hint during"></div></div>
+      <div class="field"><label class="req" for="casesWorked" data-t="casesWorked"></label><input type="number" id="casesWorked" min="0" step="1" inputmode="numeric"><div class="hint during"></div></div>
+      <p class="help" data-t="s4file"></p>
+      <div class="field"><input type="file" id="fileHours" accept="application/pdf,.pdf"><div class="hint" data-t="pdfOnly"></div><div class="msg"></div></div>
+    </section>
+
+    <section>
+      <h2 data-t="s5"></h2>
+      <p class="cert" data-t="certText"></p>
+      <div class="field"><label class="check"><input type="checkbox" id="certAccepted"><span data-t="certCheck"></span></label></div>
+      <div class="field"><label class="req" for="certName" data-t="certName"></label><input type="text" id="certName" maxlength="200"></div>
+      <div class="hp" aria-hidden="true"><label>Website<input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
+      <button class="go" type="submit" id="submitBtn" data-t="submit"></button>
+      <p class="status" id="status" role="status"></p>
+    </section>
+  </form>
+
+  <section class="done" id="done" hidden>
+    <h2 data-t="doneTitle"></h2>
+    <p data-t="doneText"></p>
+    <p class="ref" id="ref"></p>
+  </section>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
