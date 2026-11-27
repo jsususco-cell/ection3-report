@@ -42,8 +42,13 @@
   .done { text-align:center; padding:40px 18px; }
   .done h2 { color:var(--ok); font-size:1.4rem; }
   .ref { font-size:1.6rem; font-weight:700; }
+  .tpl { border:1px solid var(--line); border-radius:8px; overflow:hidden; margin:0 0 14px; }
+  .tplbar { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 12px; background:#f7f9fb; font-size:.92rem; font-weight:600; color:var(--muted); }
+  a.dl { color:#fff; background:var(--brand); padding:6px 12px; border-radius:6px; text-decoration:none; font-weight:600; white-space:nowrap; }
+  iframe.pdf { display:block; width:100%; height:520px; border:0; border-top:1px solid var(--line); background:#e9edf1; }
+  label.up { margin-bottom:6px; }
   .hp { position:absolute; left:-9999px; }
-  @media (max-width:520px) { .row { grid-template-columns:1fr; } }
+  @media (max-width:520px) { .row { grid-template-columns:1fr; } iframe.pdf { height:360px; } }
 </style>
 </head>
 <body>
@@ -64,6 +69,7 @@
         <div class="field"><label class="req" for="year" data-t="year"></label><input type="number" id="year" min="2024" max="2100" inputmode="numeric"></div>
       </div>
       <h3 data-t="contact"></h3>
+      <p class="help" data-t="contactHelp"></p>
       <div class="field"><label class="req" for="repName" data-t="repName"></label><input type="text" id="repName" maxlength="200" autocomplete="name"></div>
       <div class="field"><label class="req" for="phone" data-t="phone"></label><input type="tel" id="phone" maxlength="40" autocomplete="tel"></div>
       <div class="field"><label class="req" for="email" data-t="email"></label><input type="email" id="email" maxlength="120" autocomplete="email"></div>
@@ -72,13 +78,17 @@
     <section>
       <h2 data-t="s2"></h2>
       <p class="help" data-t="s2help"></p>
+      <div class="tpl"><div class="tplbar"><span data-t="blank"></span><a class="dl" href="/forms/Autocertificacion_Negocio_Seccion_3.pdf" download data-t="download"></a></div><iframe class="pdf" src="/forms/Autocertificacion_Negocio_Seccion_3.pdf#view=FitH" title="PDF" loading="lazy"></iframe></div>
+      <label class="up" data-t="upload"></label>
       <div class="field"><input type="file" id="fileBusiness" accept="application/pdf,.pdf"><div class="hint" data-t="pdfOnly"></div><div class="msg"></div></div>
     </section>
 
     <section>
       <h2 data-t="s3"></h2>
       <p class="help" data-t="s3help"></p>
-      <div class="field"><input type="file" id="fileWorkers" accept="application/pdf,.pdf"><div class="hint" data-t="pdfOnly"></div><div class="msg"></div></div>
+      <div class="tpl"><div class="tplbar"><span data-t="blank"></span><a class="dl" href="/forms/Autocertificacion_Trabajador_Seccion_3.pdf" download data-t="download"></a></div><iframe class="pdf" src="/forms/Autocertificacion_Trabajador_Seccion_3.pdf#view=FitH" title="PDF" loading="lazy"></iframe></div>
+      <label class="up" data-t="upload"></label>
+      <div class="field"><input type="file" id="fileWorkers" accept="application/pdf,.pdf"><div class="hint" data-t="combine"></div><div class="msg"></div></div>
     </section>
 
     <section>
@@ -86,6 +96,8 @@
       <div class="field"><label class="req" for="totalWorkers" data-t="totalWorkers"></label><input type="number" id="totalWorkers" min="0" step="1" inputmode="numeric"><div class="hint during"></div></div>
       <div class="field"><label class="req" for="casesWorked" data-t="casesWorked"></label><input type="number" id="casesWorked" min="0" step="1" inputmode="numeric"><div class="hint during"></div></div>
       <p class="help" data-t="s4file"></p>
+      <div class="tpl"><div class="tplbar"><span data-t="blank"></span><a class="dl" href="/forms/Reporte_Horas_Seccion_3.pdf" download data-t="download"></a></div><iframe class="pdf" src="/forms/Reporte_Horas_Seccion_3.pdf#view=FitH" title="PDF" loading="lazy"></iframe></div>
+      <label class="up" data-t="upload"></label>
       <div class="field"><input type="file" id="fileHours" accept="application/pdf,.pdf"><div class="hint" data-t="pdfOnly"></div><div class="msg"></div></div>
     </section>
 
