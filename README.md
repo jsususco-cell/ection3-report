@@ -48,6 +48,9 @@ QB_REALM=byrdsonservices.quickbase.com QB_USER_TOKEN=... QB_APP_ID=buskqh26r npm
 
 ## Notes
 
-- PDF only. File names in Drive: `Autocertificacion_Negocio_<date>.pdf`, `Autocertificaciones_Trabajadores_<date>.pdf`, `Reporte_Horas_<date>.pdf`.
+- Each upload box takes up to 10 files (PDF, JPG or PNG). The signature is drawn on the page and saved to the same Drive folder as a PNG.
+- File names in Drive: `Autocertificacion_Negocio_<date>`, `Autocertificaciones_Trabajadores_<date>`, `Reporte_Horas_<date>`, `Firma_Representante_<date>`. When a box has more than one file, `_1`, `_2`, ... is added.
+- In Quickbase each link field shows the first file of that box. "Files Uploaded" lists every file. "Signature" links to the signature image.
+- The blank forms contractors download are in `public/forms/`.
 - The Drive folder name comes from the contractor name as typed. Two spellings of one contractor make two folders, so send personal links where possible.
 - If Quickbase is down or not configured, the files still land in Drive and the contractor is told not to upload again.

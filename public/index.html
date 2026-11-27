@@ -47,6 +47,10 @@
   a.dl { color:#fff; background:var(--brand); padding:6px 12px; border-radius:6px; text-decoration:none; font-weight:600; white-space:nowrap; }
   iframe.pdf { display:block; width:100%; height:520px; border:0; border-top:1px solid var(--line); background:#e9edf1; }
   label.up { margin-bottom:6px; }
+  #sigPad { display:block; width:100%; height:auto; aspect-ratio:900/260; border:1px solid var(--line); border-radius:8px; background:#fff; touch-action:none; cursor:crosshair; }
+  .bad #sigPad { border-color:var(--bad); }
+  .sigrow { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:4px; }
+  button.link { background:none; border:0; color:var(--brand); font:inherit; font-size:.9rem; text-decoration:underline; cursor:pointer; padding:0; }
   .hp { position:absolute; left:-9999px; }
   @media (max-width:520px) { .row { grid-template-columns:1fr; } iframe.pdf { height:360px; } }
 </style>
@@ -80,7 +84,7 @@
       <p class="help" data-t="s2help"></p>
       <div class="tpl"><div class="tplbar"><span data-t="blank"></span><a class="dl" href="/forms/Autocertificacion_Negocio_Seccion_3.pdf" download data-t="download"></a></div><iframe class="pdf" src="/forms/Autocertificacion_Negocio_Seccion_3.pdf#view=FitH" title="PDF" loading="lazy"></iframe></div>
       <label class="up" data-t="upload"></label>
-      <div class="field"><input type="file" id="fileBusiness" accept="application/pdf,.pdf"><div class="hint" data-t="pdfOnly"></div><div class="msg"></div></div>
+      <div class="field"><input type="file" id="fileBusiness" multiple accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"><div class="hint" data-t="pdfOnly"></div><div class="msg"></div></div>
     </section>
 
     <section>
@@ -88,7 +92,7 @@
       <p class="help" data-t="s3help"></p>
       <div class="tpl"><div class="tplbar"><span data-t="blank"></span><a class="dl" href="/forms/Autocertificacion_Trabajador_Seccion_3.pdf" download data-t="download"></a></div><iframe class="pdf" src="/forms/Autocertificacion_Trabajador_Seccion_3.pdf#view=FitH" title="PDF" loading="lazy"></iframe></div>
       <label class="up" data-t="upload"></label>
-      <div class="field"><input type="file" id="fileWorkers" accept="application/pdf,.pdf"><div class="hint" data-t="combine"></div><div class="msg"></div></div>
+      <div class="field"><input type="file" id="fileWorkers" multiple accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"><div class="hint" data-t="pdfOnly"></div><div class="hint" data-t="combine"></div><div class="msg"></div></div>
     </section>
 
     <section>
@@ -98,7 +102,7 @@
       <p class="help" data-t="s4file"></p>
       <div class="tpl"><div class="tplbar"><span data-t="blank"></span><a class="dl" href="/forms/Reporte_Horas_Seccion_3.pdf" download data-t="download"></a></div><iframe class="pdf" src="/forms/Reporte_Horas_Seccion_3.pdf#view=FitH" title="PDF" loading="lazy"></iframe></div>
       <label class="up" data-t="upload"></label>
-      <div class="field"><input type="file" id="fileHours" accept="application/pdf,.pdf"><div class="hint" data-t="pdfOnly"></div><div class="msg"></div></div>
+      <div class="field"><input type="file" id="fileHours" multiple accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"><div class="hint" data-t="pdfOnly"></div><div class="msg"></div></div>
     </section>
 
     <section>
@@ -106,6 +110,8 @@
       <p class="cert" data-t="certText"></p>
       <div class="field"><label class="check"><input type="checkbox" id="certAccepted"><span data-t="certCheck"></span></label></div>
       <div class="field"><label class="req" for="certName" data-t="certName"></label><input type="text" id="certName" maxlength="200"></div>
+      <div class="field"><label class="req" data-t="sign"></label><canvas id="sigPad" width="900" height="260"></canvas>
+        <div class="sigrow"><span class="hint" data-t="signHelp"></span><button type="button" class="link" id="sigClear" data-t="clear"></button></div></div>
       <div class="hp" aria-hidden="true"><label>Website<input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
       <button class="go" type="submit" id="submitBtn" data-t="submit"></button>
       <p class="status" id="status" role="status"></p>

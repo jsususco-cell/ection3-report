@@ -45,7 +45,9 @@ const existing = await qb('GET', '/fields?tableId=' + table.id);
 const have = new Set(existing.map((f) => f.label.trim().toLowerCase()));
 for (const def of Object.values(FIELDS)) {
   if (have.has(def.label.toLowerCase())) continue;
-  const body = { label: def.label, fieldType: def.fieldType };
+  const multi = def.fieldType === 'text-multi-line';
+  const body = { label: def.label, fieldType: multi ? 'text' : def.fieldType };
+  if (multi) body.properties = { numLines: 6 };
   if (def.choices) body.properties = { choices: def.choices };
   if (def.fieldType === 'numeric') body.properties = { decimalPlaces: 0 };
   const f = await qb('POST', '/fields?tableId=' + table.id, body);

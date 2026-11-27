@@ -24,16 +24,20 @@ const T = {
     s5: 'V. Certificación Final',
     certText: 'Declaro, en calidad de representante autorizado de la organización, que toda la información proporcionada en este formulario es verdadera, correcta y completa según mi mejor conocimiento. Asimismo, certifico que la organización ha cumplido con los requisitos de conservación y archivo de los documentos relacionados con la información reportada, y que dichos documentos se encuentran disponibles en los registros oficiales para fines de revisión, monitoreo o auditoría.',
     certCheck: 'Certifico lo anterior.',
-    certName: 'Nombre del Representante Autorizado (firma)',
+    certName: 'Nombre del Representante Autorizado',
     submit: 'Enviar reporte',
-    pdfOnly: 'Solo PDF.',
+    pdfOnly: 'PDF, JPG o PNG. Puede seleccionar varios archivos (máximo 10).',
+    sign: 'Firma del Representante Autorizado',
+    signHelp: 'Firme dentro del recuadro con el dedo o el ratón.',
+    clear: 'Borrar firma',
+    tooMany: 'Máximo 10 archivos.',
     combine: '*Todas las autocertificaciones requeridas y su correspondiente evidencia de respaldo deberán someterse de manera conjunta. Favor de combinar todos los documentos en un solo archivo PDF antes de subirlo al sistema.',
     blank: 'Formulario en blanco',
     download: 'Descargar formulario (PDF)',
     upload: 'Suba el documento completado y firmado',
     required: 'Requerido',
     fix: 'Revise los campos marcados en rojo.',
-    notPdf: 'El archivo debe ser un PDF.',
+    notPdf: 'Solo se aceptan archivos PDF, JPG o PNG.',
     tooBig: 'El archivo pasa de 500 MB.',
     uploading: 'Subiendo documentos',
     saving: 'Guardando el reporte',
@@ -70,16 +74,20 @@ const T = {
     s5: 'V. Final Certification',
     certText: 'I declare, as the authorized representative of the organization, that all information provided in this form is true, correct and complete to the best of my knowledge. I also certify that the organization has met the record retention requirements for the documents related to the reported information, and that those documents are available in the official records for review, monitoring or audit.',
     certCheck: 'I certify the above.',
-    certName: 'Authorized Representative Name (signature)',
+    certName: 'Authorized Representative Name',
     submit: 'Submit report',
-    pdfOnly: 'PDF only.',
+    pdfOnly: 'PDF, JPG or PNG. You can select several files (10 at most).',
+    sign: 'Authorized Representative Signature',
+    signHelp: 'Sign inside the box with your finger or mouse.',
+    clear: 'Clear signature',
+    tooMany: '10 files at most.',
     combine: '*All required self-certifications and their supporting evidence must be submitted together. Please combine all documents into a single PDF before uploading.',
     blank: 'Blank form',
     download: 'Download form (PDF)',
     upload: 'Upload the completed and signed document',
     required: 'Required',
     fix: 'Check the fields marked in red.',
-    notPdf: 'The file must be a PDF.',
+    notPdf: 'Only PDF, JPG or PNG files are accepted.',
     tooBig: 'The file is over 500 MB.',
     uploading: 'Uploading documents',
     saving: 'Saving the report',
@@ -129,15 +137,58 @@ function mark(id, bad) {
   return bad;
 }
 
+const EXT_BY_TYPE = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
+function extOf(file) {
+  if (EXT_BY_TYPE[file.type]) return EXT_BY_TYPE[file.type];
+  const m = /\.(pdf|jpe?g|png)$/i.exec(file.name);
+  return m ? m[1].toLowerCase().replace('jpeg', 'jpg') : '';
+}
+const MIME_BY_EXT = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
+
 function fileProblem(id, required) {
-  const f = $(id).files[0];
+  const list = Array.from($(id).files);
   const msg = $(id).closest('.field').querySelector('.msg');
   let p = '';
-  if (!f) p = required ? T[lang].required : '';
-  else if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) p = T[lang].notPdf;
-  else if (f.size > MAX_BYTES) p = T[lang].tooBig;
+  if (!list.length) p = required ? T[lang].required : '';
+  else if (list.length > 10) p = T[lang].tooMany;
+  else if (list.some((f) => !extOf(f))) p = T[lang].notPdf;
+  else if (list.some((f) => f.size > MAX_BYTES)) p = T[lang].tooBig;
   msg.textContent = p;
   return mark(id, !!p);
+}
+
+// Signature pad: a canvas the representative draws on. Saved to Drive as a PNG.
+const pad = { drawn: false, ctx: null };
+function setupPad() {
+  const c = $('sigPad');
+  const ctx = c.getContext('2d');
+  pad.ctx = ctx;
+  const reset = () => {
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.strokeStyle = '#11213a'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    pad.drawn = false;
+  };
+  reset();
+  const at = (e) => {
+    const r = c.getBoundingClientRect();
+    return [(e.clientX - r.left) * (c.width / r.width), (e.clientY - r.top) * (c.height / r.height)];
+  };
+  let down = false;
+  c.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); down = true; c.setPointerCapture(e.pointerId);
+    const [x, y] = at(e); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 0.1, y + 0.1); ctx.stroke();
+    pad.drawn = true; mark('sigPad', false);
+  });
+  c.addEventListener('pointermove', (e) => {
+    if (!down) return;
+    e.preventDefault(); const [x, y] = at(e); ctx.lineTo(x, y); ctx.stroke();
+  });
+  const up = () => { down = false; };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  $('sigClear').addEventListener('click', reset);
+}
+function signatureBlob() {
+  return new Promise((resolve) => $('sigPad').toBlob(resolve, 'image/png'));
 }
 
 function validate() {
@@ -151,6 +202,7 @@ function validate() {
   bad = mark('totalWorkers', !/^\d{1,6}$/.test($('totalWorkers').value.trim())) || bad;
   bad = mark('casesWorked', !/^\d{1,6}$/.test($('casesWorked').value.trim())) || bad;
   bad = mark('certAccepted', !$('certAccepted').checked) || bad;
+  bad = mark('sigPad', !pad.drawn) || bad;
   bad = fileProblem('fileBusiness', true) || bad;
   bad = fileProblem('fileWorkers', true) || bad;
   bad = fileProblem('fileHours', false) || bad;
@@ -164,12 +216,12 @@ function status(text, kind) {
 }
 
 // Sends one PDF straight to Google Drive through an upload link. Returns the Drive file ID.
-function putToDrive(url, file, onProgress) {
+function putToDrive(url, file, mime, onProgress) {
   return new Promise((resolve, reject) => {
     if (!/^https:\/\/www\.googleapis\.com\/upload\/drive\//.test(String(url))) return reject(new Error('bad upload link'));
     const x = new XMLHttpRequest();
     x.open('PUT', url);
-    x.setRequestHeader('Content-Type', 'application/pdf');
+    x.setRequestHeader('Content-Type', mime);
     x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
     x.onload = () => {
       let id = '';
@@ -193,7 +245,12 @@ async function submit(ev) {
   btn.disabled = true;
   try {
     const slots = [['business', 'fileBusiness'], ['workers', 'fileWorkers'], ['hours', 'fileHours']];
-    const todo = slots.filter(([, id]) => $(id).files[0]);
+    // One entry per file, in order. The server answers with links keyed slot_1, slot_2, ...
+    const todo = [];
+    for (const [slot, id] of slots) {
+      Array.from($(id).files).forEach((file, i) => todo.push({ slot, ext: extOf(file), key: `${slot}_${i + 1}`, body: file }));
+    }
+    todo.push({ slot: 'signature', ext: 'png', key: 'signature_1', body: await signatureBlob() });
     status(t.uploading + '...');
     const sr = await fetch('/api/session', {
       method: 'POST',
@@ -202,17 +259,19 @@ async function submit(ev) {
         quarter: Number($('period').value) + 1,
         year: Number($('year').value),
         contractor: $('contractor').value,
-        files: todo.map(([slot]) => slot),
+        files: todo.map((f) => ({ slot: f.slot, ext: f.ext })),
       }),
     });
     const session = await sr.json().catch(() => ({}));
     if (!sr.ok || !session.ok) throw new Error('session ' + sr.status);
-    const files = {};
+    const files = { business: [], workers: [], hours: [] };
+    let signature = '';
     let n = 0;
-    for (const [slot, id] of todo) {
+    for (const f of todo) {
       n += 1;
       const label = `${t.uploading} (${n}/${todo.length})`;
-      files[slot] = await putToDrive(session.sessions[slot], $(id).files[0], (pct) => status(`${label} ${pct}%`));
+      const id = await putToDrive(session.sessions[f.key], f.body, MIME_BY_EXT[f.ext], (pct) => status(`${label} ${pct}%`));
+      if (f.slot === 'signature') signature = id; else files[f.slot].push(id);
     }
     status(t.saving + '...');
     const r = await fetch('/api/submit', {
@@ -235,6 +294,7 @@ async function submit(ev) {
         code: qs.get('c') || '',
         folderId: session.folderId,
         files,
+        signature,
       }),
     });
     const j = await r.json().catch(() => ({}));
@@ -269,6 +329,7 @@ function init() {
   $('period').addEventListener('change', periodHint);
   $('year').addEventListener('input', periodHint);
   $('repName').addEventListener('change', () => { if (!$('certName').value) $('certName').value = $('repName').value; });
+  setupPad();
   $('form').addEventListener('submit', submit);
 }
 

@@ -45,11 +45,16 @@ export default async function handler(req, res) {
   if (!certName) errors.push('certName');
   if (b.certAccepted !== true) errors.push('certAccepted');
   if (!folderId) errors.push('folder');
+  // files: { business: [driveId, ...], workers: [...], hours: [...] }
+  const ids = {};
   for (const f of FILE_SLOTS) {
-    const id = files[f.slot];
-    if (f.required && !id) errors.push(f.key);
-    if (id && !driveId(id)) errors.push(f.key);
+    const list = Array.isArray(files[f.slot]) ? files[f.slot].slice(0, 10) : [];
+    ids[f.slot] = list;
+    if (f.required && !list.length) errors.push(f.key);
+    if (list.some((id) => !driveId(id))) errors.push(f.key);
   }
+  const signatureId = driveId(b.signature);
+  if (!signatureId) errors.push('signature');
   if (errors.length) return res.status(400).json({ error: 'validation', fields: errors });
 
   try {
@@ -69,9 +74,16 @@ export default async function handler(req, res) {
       [F.status]: 'Pending Review',
       [F.driveFolder]: 'https://drive.google.com/drive/folders/' + folderId,
     };
+    const link = (id) => 'https://drive.google.com/file/d/' + id + '/view';
+    const lines = [];
     for (const f of FILE_SLOTS) {
-      if (files[f.slot]) values[F[f.key]] = 'https://drive.google.com/file/d/' + files[f.slot] + '/view';
+      // The link field shows the first file; every file is listed in "Files Uploaded".
+      if (ids[f.slot].length) values[F[f.key]] = link(ids[f.slot][0]);
+      ids[f.slot].forEach((id, i) => lines.push(`${f.slot} ${i + 1}: ${link(id)}`));
     }
+    lines.push('signature: ' + link(signatureId));
+    if (F.signature) values[F.signature] = link(signatureId);
+    if (F.filesUploaded) values[F.filesUploaded] = lines.join('\n');
     const vendorRid = wholeNumber(b.vendor);
     if (vendorRid) values[F.vendorRid] = vendorRid;
     if (clean(b.code, 40)) values[F.linkCode] = clean(b.code, 40);
