@@ -225,7 +225,8 @@ const actions = {
     return res.status(200).json({ ok: true, folderId: j.folderId, links });
   },
 
-  // Record a checklist document. The newest file for an item replaces the older ones.
+  // Record a checklist document. Uploaded items keep every file that is added;
+  // generated items (merge, case progress) keep only the newest.
   async doc_save(req, res, s) {
     const p = period(req); if (!p) return bad(res, 400, 'bad_period');
     const b = req.body || {};
@@ -234,7 +235,7 @@ const actions = {
     if (!item || !id) return bad(res, 400, 'bad_doc');
     const D = await fieldMap(DOCS_TABLE, DOC_FIELDS);
     const old = (await loadDocs(p.y, p.q)).filter((d) => d.item === item.item);
-    if (old.length) await save(DOCS_TABLE, old.map((d) => ({ 3: d.rid, [D.removed]: true })));
+    if (old.length && item.kind !== 'upload') await save(DOCS_TABLE, old.map((d) => ({ 3: d.rid, [D.removed]: true })));
     const [rid] = await save(DOCS_TABLE, [{
       [D.year]: p.y, [D.quarter]: p.q, [D.item]: item.item, [D.fileName]: clean(b.fileName, 200),
       [D.link]: fileLink(id), [D.fileId]: id, [D.by]: s.u || '',

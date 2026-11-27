@@ -222,21 +222,28 @@
 
     var check = h('div', { class: 'panel' }, h('div', { class: 'eyebrow', text: 'Step 2' }), h('h2', { text: 'Document Checklist' }));
     state.checklist.forEach(function (c, i) {
-      var doc = d.docs.filter(function (x) { return x.item === c.item; })[0];
+      var docs = d.docs.filter(function (x) { return x.item === c.item; });
+      var doc = docs[0];
       var info = h('div', null, h('h3', { text: c.title }));
-      if (doc) info.appendChild(h('div', { class: 'meta' }, link(doc.fileName || 'Open file', doc.url), ' | ' + fmtDate(doc.created) + (doc.by ? ' | ' + doc.by : '')));
+      if (c.kind === 'upload') {
+        // Every file added stays on the list. Each one has its own Remove.
+        docs.slice().reverse().forEach(function (x) {
+          info.appendChild(h('div', { class: 'meta filerow' }, link(x.fileName || 'Open file', x.url), ' | ' + fmtDate(x.created) + (x.by ? ' | ' + x.by : '') + ' ',
+            h('button', { class: 'linkbtn', text: 'Remove', onclick: function () { removeDoc(x); } })));
+        });
+        if (!docs.length) info.appendChild(h('div', { class: 'meta', text: 'Add one or more files (PDF, JPG or PNG).' }));
+      } else if (doc) info.appendChild(h('div', { class: 'meta' }, link(doc.fileName || 'Open file', doc.url), ' | ' + fmtDate(doc.created) + (doc.by ? ' | ' + doc.by : '')));
       else if (c.kind === 'merge') info.appendChild(h('div', { class: 'meta', text: 'Merges the latest submission from each subcontractor into one PDF (' + gs.length + ' subcontractor' + (gs.length === 1 ? '' : 's') + ').' }));
-      else if (c.kind === 'cases') info.appendChild(h('div', { class: 'meta', text: d.cases.total ? d.cases.withPhoto + ' of ' + d.cases.total + ' cases have a photo.' : 'Case list not opened yet.' }));
-      else info.appendChild(h('div', { class: 'meta', text: 'Upload the file (PDF, JPG or PNG).' }));
-      var acts = h('div', { class: 'acts' }, h('span', { class: 'tag ' + (doc ? 'ok' : 'miss'), text: doc ? 'On file' : 'Missing' }));
+      else info.appendChild(h('div', { class: 'meta', text: d.cases.total ? d.cases.withPhoto + ' of ' + d.cases.total + ' cases have a photo.' : 'Case list not opened yet.' }));
+      var acts = h('div', { class: 'acts' }, h('span', { class: 'tag ' + (doc ? 'ok' : 'miss'), text: doc ? (c.kind === 'upload' && docs.length > 1 ? docs.length + ' files' : 'On file') : 'Missing' }));
       if (c.kind === 'merge') acts.appendChild(h('button', { class: 'btn', text: doc ? 'Merge again' : 'Merge', disabled: !gs.length, onclick: function (e) { merge(e.target); } }));
       if (c.kind === 'cases') acts.appendChild(h('button', { class: 'btn', text: 'Open case list', onclick: openCases }));
       if (c.kind === 'upload') {
-        var input = h('input', { type: 'file', accept: 'application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png', hidden: true, onchange: function (e) { manualUpload(c, e.target.files[0], btn); e.target.value = ''; } });
-        var btn = h('button', { class: 'btn', text: doc ? 'Replace' : 'Upload', onclick: function () { input.click(); } });
+        var input = h('input', { type: 'file', multiple: true, accept: 'application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png', hidden: true, onchange: function (e) { var fs = Array.from(e.target.files); e.target.value = ''; manualUpload(c, fs, docs.length, btn); } });
+        var btn = h('button', { class: 'btn', text: doc ? 'Add files' : 'Upload', onclick: function () { input.click(); } });
         acts.appendChild(input); acts.appendChild(btn);
       }
-      if (doc) acts.appendChild(h('button', { class: 'btn danger', text: 'Remove', onclick: function () { removeDoc(doc); } }));
+      if (doc && c.kind !== 'upload') acts.appendChild(h('button', { class: 'btn danger', text: 'Remove', onclick: function () { removeDoc(doc); } }));
       check.appendChild(h('div', { class: 'item' }, h('div', { class: 'num', text: (i + 1) + '.' }), info, acts));
     });
     check.appendChild(h('p', { class: 'status', id: 'checkStatus' }));
@@ -247,16 +254,16 @@
   function setStatus(text, err) { var el = document.getElementById('checkStatus'); if (el) { el.textContent = text; el.className = 'status' + (err ? ' err' : ''); } }
   async function reload() { state.data = await api('period', null, pq()); renderPeriod(); }
 
-  async function manualUpload(c, file, btn) {
-    if (!file) return;
-    var ext = extOf(file);
-    if (!ext) return setStatus('Only PDF, JPG or PNG files are accepted.', true);
+  // Adds files to a checklist item. Files already on the item stay.
+  async function manualUpload(c, files, have, btn) {
+    if (!files.length) return;
+    if (files.some(function (f) { return !extOf(f); })) return setStatus('Only PDF, JPG or PNG files are accepted.', true);
     btn.disabled = true;
     try {
-      setStatus('Uploading ' + c.title + '...');
-      var up = await uploadNamed('checklist', [{ name: c.title, ext: ext, blob: file }]);
-      await api('doc_save', Object.assign({ item: c.item, fileId: up.ids[0], fileName: up.names[0] }, pq()));
-      await reload(); setStatus(c.title + ' saved.');
+      var items = files.map(function (f, i) { var n = have + i + 1; return { name: c.title + (n > 1 ? ' (' + n + ')' : ''), ext: extOf(f), blob: f }; });
+      var up = await uploadNamed('checklist', items, function (n, total) { setStatus('Uploading file ' + n + ' of ' + total + '...'); });
+      for (var i = 0; i < items.length; i++) await api('doc_save', Object.assign({ item: c.item, fileId: up.ids[i], fileName: up.names[i] }, pq()));
+      await reload(); setStatus(files.length + (files.length === 1 ? ' file' : ' files') + ' added to ' + c.title + '.');
     } catch (e) { btn.disabled = false; setStatus(String(e.message || e), true); }
   }
   async function removeDoc(doc) {

@@ -26,7 +26,9 @@ const T = {
     certCheck: 'Certifico lo anterior.',
     certName: 'Nombre del Representante Autorizado',
     submit: 'Enviar reporte',
-    pdfOnly: 'PDF, JPG o PNG. Puede seleccionar varios archivos (máximo 10).',
+    pdfOnly: 'PDF, JPG o PNG. Puede añadir archivos más de una vez (máximo 10).',
+    addFiles: 'Añadir archivos',
+    removeFile: 'Quitar',
     sign: 'Firma del Representante Autorizado',
     signHelp: 'Firme dentro del recuadro con el dedo o el ratón.',
     clear: 'Borrar firma',
@@ -76,7 +78,9 @@ const T = {
     certCheck: 'I certify the above.',
     certName: 'Authorized Representative Name',
     submit: 'Submit report',
-    pdfOnly: 'PDF, JPG or PNG. You can select several files (10 at most).',
+    pdfOnly: 'PDF, JPG or PNG. You can add files more than once (10 at most).',
+    addFiles: 'Add files',
+    removeFile: 'Remove',
     sign: 'Authorized Representative Signature',
     signHelp: 'Sign inside the box with your finger or mouse.',
     clear: 'Clear signature',
@@ -119,6 +123,7 @@ function applyLang() {
   sel.add(new Option(t.choose, ''));
   t.periods.forEach((label, i) => sel.add(new Option(label, String(i))));
   sel.value = keep;
+  FILE_BOXES.forEach((id) => { if ($(id + 'List')) renderPicked(id); });
   $('langEs').classList.toggle('on', lang === 'es');
   $('langEn').classList.toggle('on', lang === 'en');
   periodHint();
@@ -145,8 +150,50 @@ function extOf(file) {
 }
 const MIME_BY_EXT = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
 
+// Files chosen so far for each upload box. Choosing again ADDS to the list.
+const FILE_BOXES = ['fileBusiness', 'fileWorkers', 'fileHours'];
+const picked = { fileBusiness: [], fileWorkers: [], fileHours: [] };
+
+function renderPicked(id) {
+  const ul = $(id + 'List');
+  ul.replaceChildren();
+  picked[id].forEach((f, i) => {
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = f.name + ' (' + (f.size / 1048576 < 0.1 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : (f.size / 1048576).toFixed(1) + ' MB') + ')';
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'link'; x.textContent = T[lang].removeFile;
+    x.addEventListener('click', () => { picked[id].splice(i, 1); renderPicked(id); fileProblem(id, false); });
+    li.append(name, x);
+    ul.appendChild(li);
+  });
+}
+
+function setupFileBoxes() {
+  FILE_BOXES.forEach((id) => {
+    const input = $(id);
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'addbtn'; btn.dataset.t = 'addFiles';
+    btn.addEventListener('click', () => input.click());
+    const ul = document.createElement('ul');
+    ul.className = 'picked'; ul.id = id + 'List';
+    input.hidden = true;
+    input.before(btn);
+    input.after(ul);
+    input.addEventListener('change', () => {
+      Array.from(input.files).forEach((f) => {
+        const dup = picked[id].some((o) => o.name === f.name && o.size === f.size && o.lastModified === f.lastModified);
+        if (!dup) picked[id].push(f);
+      });
+      input.value = ''; // so the same file can be picked again after it is removed
+      renderPicked(id);
+      fileProblem(id, false);
+    });
+  });
+}
+
 function fileProblem(id, required) {
-  const list = Array.from($(id).files);
+  const list = picked[id];
   const msg = $(id).closest('.field').querySelector('.msg');
   let p = '';
   if (!list.length) p = required ? T[lang].required : '';
@@ -248,7 +295,7 @@ async function submit(ev) {
     // One entry per file, in order. The server answers with links keyed slot_1, slot_2, ...
     const todo = [];
     for (const [slot, id] of slots) {
-      Array.from($(id).files).forEach((file, i) => todo.push({ slot, ext: extOf(file), key: `${slot}_${i + 1}`, body: file }));
+      picked[id].forEach((file, i) => todo.push({ slot, ext: extOf(file), key: `${slot}_${i + 1}`, body: file }));
     }
     todo.push({ slot: 'signature', ext: 'png', key: 'signature_1', body: await signatureBlob() });
     status(t.uploading + '...');
@@ -315,6 +362,7 @@ async function submit(ev) {
 }
 
 function init() {
+  setupFileBoxes();
   // The reporting quarter is normally the one that just ended.
   const now = new Date();
   const q = Math.floor(now.getMonth() / 3);
