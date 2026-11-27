@@ -10,6 +10,7 @@ import {
 } from '../lib/schema.js';
 
 const N8N_SESSION = process.env.N8N_SESSION_URL || 'https://n8n.byrdsonservices.com/webhook/section3-drive-session';
+const N8N_MAIL = process.env.N8N_MAIL_URL || 'https://n8n.byrdsonservices.com/webhook/section3-email-zip';
 const N8N_FILE = process.env.N8N_FILE_URL || 'https://n8n.byrdsonservices.com/webhook/section3-drive-file';
 const SESSION_HOURS = 10;
 // When GOOGLE_CLIENT_ID is set in Vercel, staff must also sign in with a company Google account.
@@ -210,7 +211,7 @@ const actions = {
     for (const f of Array.isArray(b.files) ? b.files.slice(0, 30) : []) {
       const ext = String((f && f.ext) || '').toLowerCase();
       const name = clean(f && f.name, 110);
-      if (!['pdf', 'jpg', 'png'].includes(ext) || !name) return bad(res, 400, 'bad_file');
+      if (!['pdf', 'jpg', 'png', 'zip'].includes(ext) || !name) return bad(res, 400, 'bad_file');
       files.push({ slot: 'doc', ext, name });
     }
     if (!files.length) return bad(res, 400, 'no_files');
@@ -241,6 +242,23 @@ const actions = {
       [D.link]: fileLink(id), [D.fileId]: id, [D.by]: s.u || '',
     }]);
     return res.status(200).json({ ok: true, rid });
+  },
+
+  // Email the quarter's checklist zip to the signed-in staff member (company mailbox only).
+  // n8n sends the email. It takes the recipient and the text from "verify_mail" below, never from the caller.
+  async email_zip(req, res, s) {
+    const p = period(req); if (!p) return bad(res, 400, 'bad_period');
+    const b = req.body || {};
+    const id = driveId(b.fileId);
+    const to = clean(s.u, 120).toLowerCase();
+    if (!id) return bad(res, 400, 'bad_file');
+    if (!/^[^@\s,;<>]+@[a-z0-9.-]+$/.test(to) || !to.endsWith('@' + GOOGLE_DOMAIN)) return bad(res, 400, 'no_company_email');
+    const files = (Array.isArray(b.files) ? b.files : []).slice(0, 60).map((n) => clean(n, 160)).filter(Boolean);
+    const t = sign({ kind: 'mail', id, to, y: p.y, q: p.q, files, exp: Date.now() + 5 * 60 * 1000 });
+    const r = await fetch(N8N_MAIL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t }) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.ok) return bad(res, 502, 'email_failed');
+    return res.status(200).json({ ok: true, to, attached: j.attached === true });
   },
 
   async doc_remove(req, res) {
@@ -318,6 +336,23 @@ export default async function handler(req, res) {
     if (a === 'verify') {
       const p = verify(req.query.t);
       return res.status(200).json({ ok: !!(p && p.kind === 'file' && p.id === req.query.id) });
+    }
+
+    // n8n calls this before it sends a checklist zip. The answer carries the recipient and the email text.
+    if (a === 'verify_mail') {
+      const p = verify(req.query.t);
+      if (!p || p.kind !== 'mail') return res.status(200).json({ ok: false });
+      const html = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const label = 'Quarter ' + p.q + ' ' + p.y;
+      const list = (p.files || []).map((n) => '<li>' + html(n) + '</li>').join('');
+      return res.status(200).json({
+        ok: true, id: p.id, to: p.to,
+        subject: 'Section 3 Quarterly Report documents, ' + label,
+        fileName: 'Section 3 Quarterly Report ' + label + '.zip',
+        html: '<p>Here are the Section 3 Quarterly Report checklist documents for ' + html(label) + '.</p>'
+          + (list ? '<p>The zip file contains:</p><ul>' + list + '</ul>' : '')
+          + '<p style="color:#6a7b8c;font-size:12px">You asked for this email from the Section 3 Quarterly Reports page.</p>',
+      });
     }
 
     if (a === 'login') {

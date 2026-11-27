@@ -8,7 +8,7 @@
   var MONTHS = ['January - March', 'April - June', 'July - September', 'October - December'];
   var RANGE_ES = ['1 de enero a 31 de marzo', '1 de abril a 30 de junio', '1 de julio a 30 de septiembre', '1 de octubre a 31 de diciembre'];
   var SLOT_LABEL = { business: 'Business self-certification', workers: 'Worker self-certifications', hours: 'Hours worked report' };
-  var MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
+  var MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', zip: 'application/zip' };
   var state = { user: '', checklist: [], period: null, data: null, photoCache: {} };
   var app = document.getElementById('app');
 
@@ -246,6 +246,9 @@
       if (doc && c.kind !== 'upload') acts.appendChild(h('button', { class: 'btn danger', text: 'Remove', onclick: function () { removeDoc(doc); } }));
       check.appendChild(h('div', { class: 'item' }, h('div', { class: 'num', text: (i + 1) + '.' }), info, acts));
     });
+    check.appendChild(h('div', { class: 'zipbar' },
+      h('div', { class: 'meta', text: d.docs.length ? 'Email every file on this checklist to yourself as one zip file' + (state.user ? ' (' + state.user + ').' : '.') : 'Nothing on the checklist to email yet.' }),
+      h('button', { class: 'btn ghost', text: 'Email documents as zip', disabled: !d.docs.length, onclick: function (e) { emailZip(e.target); } })));
     check.appendChild(h('p', { class: 'status', id: 'checkStatus' }));
 
     show(h('button', { class: 'back', text: '\u2190 Back to quarters', onclick: home }),
@@ -269,6 +272,45 @@
   async function removeDoc(doc) {
     try { await api('doc_remove', Object.assign({ rid: doc.rid }, pq())); await reload(); setStatus('Removed from the checklist. The file is still in Drive.'); }
     catch (e) { setStatus(String(e.message || e), true); }
+  }
+
+  // ---------- email the checklist as a zip ----------
+  async function emailZip(btn) {
+    var y = state.period.y; var q = state.period.q;
+    var docs = state.data.docs.filter(function (x) { return x.fileId; });
+    if (!docs.length) return;
+    btn.disabled = true;
+    try {
+      setStatus('Collecting ' + docs.length + ' file' + (docs.length === 1 ? '' : 's') + '...');
+      var urls = await signed(docs.map(function (x) { return x.fileId; }));
+      var zip = new window.JSZip();
+      var used = {}; var names = []; var lost = [];
+      for (var i = 0; i < docs.length; i++) {
+        var doc = docs[i];
+        setStatus('Adding file ' + (i + 1) + ' of ' + docs.length + ' to the zip...');
+        try {
+          var bytes = await download(urls[doc.fileId]);
+          var name = String(doc.fileName || ('Document ' + (i + 1))).replace(/[\\/:*?"<>|]/g, '_');
+          if (used[name.toLowerCase()]) { var dot = name.lastIndexOf('.'); name = (dot > 0 ? name.slice(0, dot) : name) + ' (' + (i + 1) + ')' + (dot > 0 ? name.slice(dot) : ''); }
+          used[name.toLowerCase()] = true;
+          zip.file(name, bytes); names.push(name);
+        } catch (e) { lost.push(doc.fileName || doc.item); }
+      }
+      if (!names.length) throw new Error('None of the files could be downloaded from Drive.');
+      setStatus('Building the zip...');
+      var blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+      setStatus('Saving the zip to Drive...');
+      var up = await uploadNamed('checklist', [{ name: 'Section 3 Quarterly Report Q' + q + ' ' + y + ' - Documents', ext: 'zip', blob: blob }]);
+      setStatus('Sending the email...');
+      var r = await api('email_zip', Object.assign({ fileId: up.ids[0], files: names }, pq()));
+      btn.disabled = false;
+      setStatus('Email sent to ' + r.to + (r.attached ? ' with the zip attached (' : '. The zip was too large to attach, so the email has a Drive link (') + names.length + ' file' + (names.length === 1 ? '' : 's') + ').'
+        + (lost.length ? ' Left out because they could not be downloaded: ' + lost.join(', ') : ''), !!lost.length);
+    } catch (e) {
+      btn.disabled = false;
+      var m = String(e.message || e);
+      setStatus(m === 'no_company_email' ? 'Your Byrdson email address is not known for this session. Open the page again from Quickbase.' : m === 'email_failed' ? 'The zip was saved to Drive, but the email could not be sent.' : m, true);
+    }
   }
 
   // ---------- merge subcontractor documents ----------
