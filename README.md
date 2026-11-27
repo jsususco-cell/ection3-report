@@ -51,6 +51,8 @@ QB_REALM=byrdsonservices.quickbase.com QB_USER_TOKEN=... QB_APP_ID=buskqh26r npm
 `/admin` is the staff view of every submission, grouped by year and quarter. It is opened from Quickbase only.
 
 - **Sign-in:** the Quickbase page `Section3_Quarterly_Reports.html` (app `buskqh26r`) asks Quickbase for a 5-minute temporary token for the Section 3 Reports table and opens `/admin/#pass=...`. `api/admin.js?a=login` checks that token with Quickbase and sets a 10-hour session cookie. No pass, no entry.
+- **Google step (optional):** set `GOOGLE_CLIENT_ID` in Vercel (a Google OAuth web client whose authorized JavaScript origin is the site address) and staff must also sign in with an `@byrdsonservices.com` Google account. `GOOGLE_DOMAIN` overrides the domain. Without the variable the app runs on the Quickbase pass alone.
+- **Look:** same colors, top bar and panels as the Quickbase master dashboards (page 44).
 - **One function:** `api/admin.js` handles every staff action (`?a=periods`, `period`, `sign`, `upload_links`, `doc_save`, `cases`, ...).
 - **Quarter view:** subcontractor submissions grouped by name, and a five-item document checklist.
 - **Merge:** the browser downloads the latest submission of each subcontractor, merges it with pdf-lib (`public/vendor/`), and saves the PDF to `Quarter_X_YYYY/_Reporte Trimestral`.

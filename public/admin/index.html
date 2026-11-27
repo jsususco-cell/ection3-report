@@ -6,60 +6,73 @@
 <meta name="robots" content="noindex">
 <title>Section 3 Quarterly Reports | Byrdson Services</title>
 <style>
-  :root { --ink:#1c2733; --muted:#5b6876; --line:#d5dbe2; --brand:#0f4c81; --bad:#b3261e; --ok:#1b6e3c; --bg:#f3f5f8; --warn:#8a5a00; }
+  /* Same look as the Quickbase master dashboards (US Master Dashboard, page 44). */
+  :root { --navy:#0f2438; --navy-2:#16344f; --blue:#2f6fb0; --blue-light:#4f93d8; --gold:#d8a23a; --bg:#eef2f6; --card:#fff; --ink:#1d2b39; --muted:#6a7b8c; --line:#dde5ed; --radius:14px; --shadow:0 6px 22px rgba(15,36,56,.10); --shadow-hover:0 14px 34px rgba(15,36,56,.20); --bad:#b3261e; --ok:#1b6e3c; --warn:#8a5a00; }
   * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; color:var(--ink); background:var(--bg); }
-  .wrap { max-width:1040px; margin:0 auto; padding:18px 16px 60px; }
-  header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
-  .org { font-weight:700; color:var(--brand); letter-spacing:.02em; }
-  .who { color:var(--muted); font-size:.9rem; }
-  h1 { font-size:1.4rem; margin:6px 0 4px; }
-  h2 { font-size:1.08rem; margin:0 0 10px; color:var(--brand); }
+  body { margin:0; font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased; }
+  .topbar { background:linear-gradient(135deg,var(--navy) 0%,var(--navy-2) 100%); color:#fff; padding:18px 26px; display:flex; align-items:center; gap:16px; box-shadow:0 2px 10px rgba(0,0,0,.18); position:sticky; top:0; z-index:5; }
+  .brand-logo { height:40px; width:auto; flex:none; display:block; background:#fff; border-radius:8px; padding:6px 10px; box-shadow:0 3px 8px rgba(0,0,0,.22); }
+  .brand-text { flex:1; }
+  .brand-text h1 { margin:0; font-size:18px; font-weight:700; letter-spacing:.3px; text-transform:uppercase; }
+  .who { color:#c9d6e3; font-size:.88rem; }
+  .wrap { max-width:1120px; margin:0 auto; padding:26px 26px 70px; }
+  h1 { font-size:1.5rem; margin:4px 0 6px; }
+  h2 { font-size:1.25rem; margin:0 0 10px; color:var(--ink); }
+  h2.section { font-size:1.6rem; margin:6px 0 2px; }
   h3 { font-size:1rem; margin:0; }
-  .sub { color:var(--muted); margin:0 0 16px; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; }
-  .period { cursor:pointer; text-align:left; font:inherit; color:inherit; background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px; }
-  .period:hover { border-color:var(--brand); }
-  .period b { display:block; font-size:1.1rem; color:var(--brand); }
-  .year { font-weight:700; margin:16px 0 8px; font-size:1.05rem; }
-  .btn { font:inherit; font-weight:600; border:1px solid var(--brand); background:var(--brand); color:#fff; border-radius:7px; padding:7px 12px; cursor:pointer; white-space:nowrap; }
-  .btn.ghost { background:#fff; color:var(--brand); }
+  h3.big { font-size:1.45rem; line-height:1.2; margin:2px 0 6px; }
+  .sub { color:var(--muted); margin:0 0 18px; }
+  .eyebrow { color:var(--blue); font-size:.74rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; margin-bottom:4px; }
+  .panel { background:var(--card); border:2px solid var(--blue); border-radius:var(--radius); padding:22px 24px; margin-bottom:18px; box-shadow:var(--shadow); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(420px,1fr)); gap:18px; }
+  .feature { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:0; transition:box-shadow .15s, transform .15s; }
+  .feature:hover { box-shadow:var(--shadow-hover); transform:translateY(-1px); }
+  .year { font-weight:700; margin:20px 0 10px; font-size:.8rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .btn { font:inherit; font-weight:700; border:1px solid var(--blue); background:var(--blue); color:#fff; border-radius:8px; padding:10px 18px; cursor:pointer; white-space:nowrap; text-decoration:none; display:inline-block; }
+  .btn:hover { background:#255d97; border-color:#255d97; }
+  .btn.ghost { background:#fff; color:var(--blue); }
+  .btn.ghost:hover { background:#f2f7fc; }
   .btn.danger { background:#fff; color:var(--bad); border-color:var(--bad); }
   .btn:disabled { opacity:.5; cursor:wait; }
-  .back { background:none; border:0; color:var(--brand); font:inherit; cursor:pointer; padding:0; margin-bottom:6px; }
-  .sc { border:1px solid var(--line); border-radius:8px; margin-bottom:10px; }
-  .sc > summary { cursor:pointer; padding:10px 12px; font-weight:600; display:flex; justify-content:space-between; gap:10px; }
-  .sc .body { padding:0 12px 12px; }
-  .meta { color:var(--muted); font-size:.88rem; }
+  .acts .btn, .bar .btn { padding:7px 12px; }
+  .back { background:none; border:0; color:var(--blue); font:inherit; font-weight:600; cursor:pointer; padding:0; margin-bottom:8px; }
+  .sc { border:1px solid var(--line); border-radius:10px; margin-bottom:10px; background:#fbfcfe; }
+  .sc > summary { cursor:pointer; padding:12px 14px; font-weight:700; display:flex; justify-content:space-between; gap:10px; }
+  .sc .body { padding:0 14px 14px; }
+  .meta { color:var(--muted); font-size:.9rem; }
   .files { margin:6px 0 0; padding-left:18px; }
   .files li { margin:2px 0; }
-  a { color:var(--brand); }
-  .tag { font-size:.75rem; font-weight:700; border-radius:20px; padding:2px 9px; background:#eef2f6; color:var(--muted); }
-  .tag.ok { background:#e3f3e9; color:var(--ok); } .tag.miss { background:#fff1d6; color:var(--warn); }
-  .item { display:grid; grid-template-columns:28px 1fr auto; gap:10px; align-items:center; padding:12px 0; border-top:1px solid var(--line); }
+  a { color:var(--blue); }
+  .tag { font-size:.75rem; font-weight:700; border-radius:20px; padding:2px 10px; background:#eef2f6; color:var(--muted); }
+  .tag.ok { background:#e3f3e9; color:var(--ok); } .tag.miss { background:#fbefd2; color:var(--warn); }
+  .item { display:grid; grid-template-columns:28px 1fr auto; gap:12px; align-items:center; padding:14px 0; border-top:1px solid var(--line); }
   .item:first-of-type { border-top:0; }
-  .num { font-weight:700; color:var(--muted); }
-  .acts { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+  .num { font-weight:700; color:var(--gold); font-size:1.05rem; }
+  .acts { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; align-items:center; }
   .status { min-height:1.4em; color:var(--muted); margin:8px 0 0; }
   .status.err { color:var(--bad); font-weight:600; }
-  .gate { text-align:center; padding:50px 20px; }
-  .modal { position:fixed; inset:0; background:rgba(20,30,45,.55); display:flex; align-items:flex-start; justify-content:center; padding:24px 12px; overflow:auto; z-index:10; }
-  .sheet { background:#fff; border-radius:12px; width:100%; max-width:980px; padding:18px; }
+  .gate { text-align:center; padding:54px 24px; max-width:640px; margin:40px auto; }
+  .modal { position:fixed; inset:0; background:rgba(15,36,56,.6); display:flex; align-items:flex-start; justify-content:center; padding:24px 12px; overflow:auto; z-index:10; }
+  .sheet { background:#fff; border-radius:var(--radius); border:2px solid var(--blue); width:100%; max-width:1000px; padding:22px; box-shadow:var(--shadow-hover); }
   .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0; }
   table { width:100%; border-collapse:collapse; font-size:.92rem; }
-  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
-  th { background:#f7f9fb; position:sticky; top:0; }
-  .scroll { max-height:56vh; overflow:auto; border:1px solid var(--line); border-radius:8px; }
-  input[type=text] { font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:6px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { background:var(--navy); color:#fff; position:sticky; top:0; font-size:.78rem; letter-spacing:.05em; text-transform:uppercase; }
+  .scroll { max-height:56vh; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  input[type=text] { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; }
   .thumb { width:64px; height:44px; object-fit:cover; border-radius:4px; border:1px solid var(--line); vertical-align:middle; }
   [hidden] { display:none !important; }
+  @media (max-width:560px) { .grid { grid-template-columns:1fr; } .feature { flex-direction:column; align-items:flex-start; } .item { grid-template-columns:24px 1fr; } .acts { grid-column:2; justify-content:flex-start; } .wrap { padding:18px 14px 60px; } }
 </style>
 </head>
 <body>
+<div class="topbar">
+  <img class="brand-logo" src="/img/byrdson-logo.jpg" alt="Byrdson Services">
+  <div class="brand-text"><h1>Section 3 Quarterly Reports</h1></div>
+  <div class="who" id="who"></div>
+</div>
 <div class="wrap">
-  <header><div class="org">BYRDSON SERVICES, LLC</div><div class="who" id="who"></div></header>
-  <main id="app"><div class="card gate">Loading...</div></main>
+  <main id="app"><div class="panel gate">Loading...</div></main>
 </div>
 <div id="modalRoot"></div>
 <script src="/vendor/pdf-lib.min.js"></script>

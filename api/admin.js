@@ -12,6 +12,9 @@ import {
 const N8N_SESSION = process.env.N8N_SESSION_URL || 'https://n8n.byrdsonservices.com/webhook/section3-drive-session';
 const N8N_FILE = process.env.N8N_FILE_URL || 'https://n8n.byrdsonservices.com/webhook/section3-drive-file';
 const SESSION_HOURS = 10;
+// When GOOGLE_CLIENT_ID is set in Vercel, staff must also sign in with a company Google account.
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const GOOGLE_DOMAIN = process.env.GOOGLE_DOMAIN || 'byrdsonservices.com';
 const FOLDERS = { checklist: '_Reporte Trimestral', photos: '_Case Progress Photos' };
 
 const clean = (v, max = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
@@ -145,9 +148,6 @@ async function allowedFileIds(y, q) {
 // ---------- actions ----------
 
 const actions = {
-  async session_info(req, res, s) {
-    return res.status(200).json({ ok: true, user: s.u || '', checklist: CHECKLIST });
-  },
 
   async periods(req, res) {
     const reports = await loadReports();
@@ -342,9 +342,32 @@ export default async function handler(req, res) {
 
     const s = sessionFromCookie(req);
     if (!s) return bad(res, 401, 'sign_in_required');
+
+    if (a === 'session_info') {
+      return res.status(200).json({
+        ok: true, user: s.u || '', checklist: CHECKLIST,
+        google: { required: !!GOOGLE_CLIENT_ID, done: s.g === true, clientId: GOOGLE_CLIENT_ID, domain: GOOGLE_DOMAIN },
+      });
+    }
+
+    // Second step: a Google sign-in from the company domain, checked with Google.
+    if (a === 'google') {
+      if (req.method !== 'POST') return bad(res, 405, 'post_only');
+      if (!GOOGLE_CLIENT_ID) return bad(res, 400, 'google_not_set_up');
+      const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(clean(req.body && req.body.credential, 5000)));
+      const t = await r.json().catch(() => ({}));
+      const email = clean(t.email, 120).toLowerCase();
+      const good = r.ok && t.aud === GOOGLE_CLIENT_ID && String(t.email_verified) === 'true'
+        && Number(t.exp) * 1000 > Date.now() && (t.hd === GOOGLE_DOMAIN || email.endsWith('@' + GOOGLE_DOMAIN));
+      if (!good) return bad(res, 403, 'google_account_not_allowed');
+      const cookie = sign({ kind: 'session', u: email, g: true, exp: Date.now() + SESSION_HOURS * 3600 * 1000 });
+      res.setHeader('Set-Cookie', `s3staff=${cookie}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_HOURS * 3600}`);
+      return res.status(200).json({ ok: true, user: email });
+    }
+    if (GOOGLE_CLIENT_ID && s.g !== true) return bad(res, 401, 'google_required');
     const fn = actions[a];
     if (!fn) return bad(res, 404, 'unknown_action');
-    const readOnly = ['session_info', 'periods', 'period', 'cases'].includes(a);
+    const readOnly = ['periods', 'period', 'cases'].includes(a);
     if (!readOnly && req.method !== 'POST') return bad(res, 405, 'post_only');
     return await fn(req, res, s);
   } catch (e) {

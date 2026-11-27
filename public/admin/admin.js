@@ -105,10 +105,38 @@
   // ---------- sign-in gate ----------
   function gate(message) {
     document.getElementById('who').textContent = '';
-    show(h('div', { class: 'card gate' },
+    show(h('div', { class: 'panel gate' },
+      h('div', { class: 'eyebrow', text: 'Staff only' }),
       h('h1', { text: 'Sign in through Quickbase' }),
       h('p', { class: 'sub', text: message || 'This page opens only from Quickbase, for signed-in Quickbase users.' }),
-      h('a', { class: 'btn', href: QB_LAUNCH, text: 'Open from Quickbase' })));
+      h('a', { class: 'btn', href: QB_LAUNCH, text: 'Open from Quickbase \u2192' })));
+  }
+
+  // Second step when Google sign-in is switched on: connect a company Google account.
+  function googleGate(g) {
+    var slot = h('div', { style: 'display:flex;justify-content:center;margin-top:14px' });
+    var msg = h('p', { class: 'status' });
+    show(h('div', { class: 'panel gate' },
+      h('div', { class: 'eyebrow', text: 'One more step' }),
+      h('h1', { text: 'Connect your Byrdson Google account' }),
+      h('p', { class: 'sub', text: 'Sign in with your @' + g.domain + ' Google account to open the quarterly reports.' }),
+      slot, msg));
+    var s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.onload = function () {
+      window.google.accounts.id.initialize({
+        client_id: g.clientId, hd: g.domain, auto_select: false,
+        callback: async function (resp) {
+          msg.className = 'status'; msg.textContent = 'Checking your account...';
+          var r = await fetch('/api/admin?a=google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) });
+          if (r.ok) return start();
+          msg.className = 'status err'; msg.textContent = 'That Google account is not allowed. Use your @' + g.domain + ' account.';
+        },
+      });
+      window.google.accounts.id.renderButton(slot, { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill' });
+    };
+    s.onerror = function () { msg.className = 'status err'; msg.textContent = 'Could not load Google sign-in. Check your connection and reload.'; };
+    document.head.appendChild(s);
   }
 
   async function start() {
@@ -123,28 +151,32 @@
     try { info = await api('session_info'); } catch (e) { return; }
     state.user = info.user; state.checklist = info.checklist;
     document.getElementById('who').textContent = info.user || 'Signed in';
+    if (info.google && info.google.required && !info.google.done) return googleGate(info.google);
     home();
   }
 
   // ---------- home: quarters ----------
   async function home() {
     state.period = null;
-    show(h('div', { class: 'card' }, 'Loading quarters...'));
+    show(h('div', { class: 'panel' }, 'Loading quarters...'));
     var res;
     try { res = await api('periods'); } catch (e) { return fail(e); }
-    var kids = [h('h1', { text: 'Section 3 Quarterly Reports' }), h('p', { class: 'sub', text: 'Pick a quarter to see what subcontractors submitted and the document checklist.' })];
+    var kids = [h('h2', { class: 'section', text: 'Select a Quarter' }), h('p', { class: 'sub', text: 'Each panel opens that quarter: what subcontractors submitted and the document checklist.' })];
     var year = null; var grid = null;
     res.periods.forEach(function (p) {
       if (p.y !== year) { year = p.y; kids.push(h('div', { class: 'year', text: String(p.y) })); grid = h('div', { class: 'grid' }); kids.push(grid); }
-      grid.appendChild(h('button', { class: 'period', onclick: function () { openPeriod(p.y, p.q); } },
-        h('b', { text: 'Quarter ' + p.q }), MONTHS[p.q - 1],
-        h('div', { class: 'meta', text: p.submissions + ' submission' + (p.submissions === 1 ? '' : 's') + ' from ' + p.contractors + ' subcontractor' + (p.contractors === 1 ? '' : 's') })));
+      grid.appendChild(h('div', { class: 'panel feature' },
+        h('div', null,
+          h('div', { class: 'eyebrow', text: 'Quarter ' + p.q + ' \u00b7 ' + p.y }),
+          h('h3', { class: 'big', text: MONTHS[p.q - 1] }),
+          h('div', { class: 'meta', text: p.submissions + ' submission' + (p.submissions === 1 ? '' : 's') + ' from ' + p.contractors + ' subcontractor' + (p.contractors === 1 ? '' : 's') })),
+        h('button', { class: 'btn period', text: 'Open Quarter \u2192', onclick: function () { openPeriod(p.y, p.q); } })));
     });
     show.apply(null, kids);
   }
   function fail(e) {
     if (String(e.message) === 'sign_in_required') return;
-    show(h('div', { class: 'card' }, h('h2', { text: 'Something went wrong' }), h('p', { class: 'status err', text: String(e.message || e) }),
+    show(h('div', { class: 'panel' }, h('h2', { text: 'Something went wrong' }), h('p', { class: 'status err', text: String(e.message || e) }),
       h('button', { class: 'btn ghost', text: 'Back to quarters', onclick: home })));
   }
 
@@ -161,7 +193,7 @@
 
   async function openPeriod(y, q) {
     state.period = { y: y, q: q };
-    show(h('div', { class: 'card' }, 'Loading quarter...'));
+    show(h('div', { class: 'panel' }, 'Loading quarter...'));
     try { state.data = await api('period', null, { y: y, q: q }); } catch (e) { return fail(e); }
     renderPeriod();
   }
@@ -169,7 +201,7 @@
   function renderPeriod() {
     var d = state.data; var y = d.y; var q = d.q;
     var gs = groups(d.reports);
-    var subs = h('div', { class: 'card' }, h('h2', { text: '1. Subcontractors Submitted Files' }));
+    var subs = h('div', { class: 'panel' }, h('div', { class: 'eyebrow', text: 'Step 1' }), h('h2', { text: 'Subcontractors Submitted Files' }));
     if (!gs.length) subs.appendChild(h('p', { class: 'meta', text: 'No submissions for this quarter yet.' }));
     gs.forEach(function (g) {
       var body = h('div', { class: 'body' });
@@ -188,7 +220,7 @@
       subs.appendChild(h('details', { class: 'sc' }, h('summary', null, h('span', { text: g.name }), h('span', { class: 'meta', text: count + ' file' + (count === 1 ? '' : 's') + (g.subs.length > 1 ? ' | ' + g.subs.length + ' submissions' : '') })), body));
     });
 
-    var check = h('div', { class: 'card' }, h('h2', { text: '2. Document Checklist' }));
+    var check = h('div', { class: 'panel' }, h('div', { class: 'eyebrow', text: 'Step 2' }), h('h2', { text: 'Document Checklist' }));
     state.checklist.forEach(function (c, i) {
       var doc = d.docs.filter(function (x) { return x.item === c.item; })[0];
       var info = h('div', null, h('h3', { text: c.title }));
@@ -209,8 +241,8 @@
     });
     check.appendChild(h('p', { class: 'status', id: 'checkStatus' }));
 
-    show(h('button', { class: 'back', text: '< All quarters', onclick: home }),
-      h('h1', { text: 'Quarter ' + q + ' ' + y }), h('p', { class: 'sub', text: MONTHS[q - 1] + ' ' + y }), subs, check);
+    show(h('button', { class: 'back', text: '\u2190 Back to quarters', onclick: home }),
+      h('h2', { class: 'section', text: 'Quarter ' + q + ' ' + y }), h('p', { class: 'sub', text: MONTHS[q - 1] + ' ' + y }), subs, check);
   }
   function setStatus(text, err) { var el = document.getElementById('checkStatus'); if (el) { el.textContent = text; el.className = 'status' + (err ? ' err' : ''); } }
   async function reload() { state.data = await api('period', null, pq()); renderPeriod(); }
@@ -322,7 +354,7 @@
     var goal = h('input', { type: 'text', placeholder: 'Milestone goal (optional)', size: 20 });
     var sheet = h('div', { class: 'sheet' },
       h('div', { style: 'display:flex;justify-content:space-between;gap:10px;align-items:flex-start' },
-        h('div', null, h('h2', { text: 'Case Progress, Quarter ' + q + ' ' + y }), h('div', { class: 'meta', text: cases.length + ' cases | ' + withPhoto + ' with a photo | ' + (cases.length - withPhoto) + ' still need one' })),
+        h('div', null, h('div', { class: 'eyebrow', text: 'Case Progress' }), h('h2', { text: 'Quarter ' + q + ' ' + y + ' case list' }), h('div', { class: 'meta', text: cases.length + ' cases | ' + withPhoto + ' with a photo | ' + (cases.length - withPhoto) + ' still need one' })),
         h('button', { class: 'btn ghost', text: 'Close', onclick: closeModal })),
       h('div', { class: 'bar' }, bulk,
         h('button', { class: 'btn', text: 'Generate Case Progress PDF', disabled: !cases.length, onclick: function (e) { generate(e.target); } }),
