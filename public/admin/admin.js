@@ -282,7 +282,7 @@
       var up = await uploadNamed('checklist', [{ name: c.title, ext: 'pdf', blob: blob }]);
       await api('doc_save', Object.assign({ item: c.item, fileId: up.ids[0], fileName: up.names[0] }, pq()));
       await reload();
-      setStatus(skipped.length ? 'Merged, but ' + skipped.length + ' file(s) could not be read and were left out: ' + skipped.join('; ') : 'Merged PDF saved (' + wanted.length + ' files, ' + gs.length + ' subcontractors).', !!skipped.length);
+      setStatus(skipped.length ? 'Merged, but ' + skipped.length + ' file(s) could not be read and were left out: ' + skipped.join('; ') : 'Merged PDF saved (' + wanted.length + (wanted.length === 1 ? ' file, ' : ' files, ') + gs.length + (gs.length === 1 ? ' subcontractor).' : ' subcontractors).'), !!skipped.length);
     } catch (e) { btn.disabled = false; setStatus(String(e.message || e), true); }
   }
 
